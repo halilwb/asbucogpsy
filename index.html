@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="description" content="An interactive academic companion to a literature review of inhibitory control and impulsivity in borderline personality disorder, 2006–2025.">
@@ -123,6 +123,7 @@ addEventListener('keydown',e=>{if(e.code==='Space'&&running&&document.activeElem
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&running){reset();$('labFeedback').textContent='Demonstration reset because the page was hidden.';}});
 $('downloadReview').addEventListener('click',()=>{const encoded=$('reviewData').textContent.trim();const bytes=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0));const url=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));const a=document.createElement('a');a.href=url;a.download='literature-review.pdf';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);});
 </script>
+<script src="assets/neurons.js"></script>
 <script>
 (()=>{
 'use strict';
@@ -168,60 +169,27 @@ document.documentElement.dataset.theme=layer.classList.contains('dark')?'dark':'
 const bgIO=new IntersectionObserver(es=>{for(const e of es)if(e.isIntersecting)showBg(bgMap[e.target.id]);},{rootMargin:'-10% 0px -80% 0px'});
 for(const id in bgMap){const s=document.getElementById(id);if(s)bgIO.observe(s);}
 const canvas=document.getElementById('bgnet'),btn=document.getElementById('motionToggle');
-if(!motion){canvas&&canvas.remove();btn&&btn.remove();}
-else if(canvas){
-const ctx=canvas.getContext('2d'),dpr=Math.min(devicePixelRatio||1,2),LINK=180;
-let W=0,H=0,nodes=[],edges=[],pulses=[],raf=0,last=0;
+if(!motion||!window.Neurons){canvas&&canvas.remove();btn&&btn.remove();}
+else{
 const progress=()=>{const m=document.documentElement.scrollHeight-innerHeight;return m>0?Math.min(1,scrollY/m):0;};
-const size=()=>{W=innerWidth;H=innerHeight;canvas.width=W*dpr;canvas.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);};
-const build=()=>{
-size();
-const n=Math.max(18,Math.min(46,Math.round(W*H/30000)));
-nodes=Array.from({length:n},()=>({x:Math.random(),y:Math.random(),vx:(Math.random()-.5)*.05,vy:(Math.random()-.5)*.05,r:1.3+Math.random()*2.4,ph:Math.random()*6.28,sp:.5+Math.random()*.9,hot:Math.random()<.15}));
-edges=[];
-for(let i=0;i<n;i++)for(let j=i+1;j<n;j++)edges.push({i,j,th:Math.random()*.9});
-};
-const draw=(dt,now)=>{
-const dark=document.documentElement.dataset.theme==='dark',teal=dark?'188,229,206':'23,102,94',hot=dark?'230,171,131':'164,75,50',p=progress();
-ctx.clearRect(0,0,W,H);
-ctx.lineWidth=1;
-for(const e of edges){
-if(p<e.th)continue;
-const a=nodes[e.i],b=nodes[e.j],d=Math.hypot((a.x-b.x)*W,(a.y-b.y)*H);
-if(d>LINK)continue;
-ctx.strokeStyle=`rgba(${a.hot||b.hot?hot:teal},${(Math.min(1,(p-e.th)/.15)*(1-d/LINK)*.3).toFixed(3)})`;
-ctx.beginPath();ctx.moveTo(a.x*W,a.y*H);ctx.lineTo(b.x*W,b.y*H);ctx.stroke();
-}
-if(Math.random()<dt*2.5){
-const e=edges[Math.random()*edges.length|0],a=nodes[e.i],b=nodes[e.j];
-if(p>=e.th&&Math.hypot((a.x-b.x)*W,(a.y-b.y)*H)<LINK)pulses.push({a,b,t:0,s:.45+Math.random()*.6,hot:a.hot||b.hot});
-}
-for(let k=pulses.length-1;k>=0;k--){
-const q=pulses[k];
-q.t+=dt*q.s;
-if(q.t>=1){pulses.splice(k,1);continue;}
-const x=(q.a.x+(q.b.x-q.a.x)*q.t)*W,y=(q.a.y+(q.b.y-q.a.y)*q.t)*H,col=q.hot?hot:teal,g=Math.sin(q.t*Math.PI);
-ctx.fillStyle=`rgba(${col},${(.14*g).toFixed(3)})`;ctx.beginPath();ctx.arc(x,y,6,0,6.2832);ctx.fill();
-ctx.fillStyle=`rgba(${col},${(.85*g).toFixed(3)})`;ctx.beginPath();ctx.arc(x,y,1.8,0,6.2832);ctx.fill();
-}
-for(const n of nodes){
-n.x=(n.x+n.vx*dt+1)%1;n.y=(n.y+n.vy*dt+1)%1;
-ctx.fillStyle=`rgba(${n.hot?hot:teal},${n.hot?.5:.4})`;
-ctx.beginPath();ctx.arc(n.x*W,n.y*H,n.r*(1+.16*Math.sin(now*n.sp+n.ph)),0,6.2832);ctx.fill();
-}
-};
-const frame=t=>{draw(Math.max(0,Math.min(.05,(t-last)/1000)),t/1000);last=t;raf=requestAnimationFrame(frame);};
-const play=()=>{if(!raf){last=performance.now();raf=requestAnimationFrame(frame);}};
-const pause=()=>{cancelAnimationFrame(raf);raf=0;draw(0,performance.now()/1000);};
-build();
-addEventListener('resize',()=>{size();if(!raf)draw(0,performance.now()/1000);});
-addEventListener('scroll',()=>{if(!raf)draw(0,performance.now()/1000);},{passive:true});
+const neurons=Neurons.mount(canvas,{
+seed:7,
+field:{seed:7,width:1600,height:1000,layers:[
+{count:7,scale:0.5,alpha:0.4},
+{count:5,scale:0.78,alpha:0.7,focus:true},
+{count:3,scale:1.05,alpha:1,focus:true}
+]},
+theme:()=>document.documentElement.dataset.theme,
+progress
+});
+addEventListener('resize',()=>neurons.resize());
+addEventListener('scroll',()=>neurons.redraw(),{passive:true});
+neurons.play();
 if(btn)btn.addEventListener('click',()=>{
 const paused=document.documentElement.classList.toggle('is-paused');
 btn.textContent=paused?'▶ Play motion':'❚❚ Pause motion';
-paused?pause():play();
+paused?neurons.pause():neurons.play();
 });
-play();
 }
 if(motion&&matchMedia('(hover: hover)').matches){
 const hero=document.querySelector('.hero');
